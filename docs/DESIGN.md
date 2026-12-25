@@ -39,3 +39,5 @@ The guard works on the parsed syntax tree, with lists of what is allowed. Anythi
 1. Close the gap for hidden words, for example by asking a second model which words the plan leaves out.
 2. Move row filters into the database's own row-level security, and keep the guard as a second layer.
 3. Log questions that were sent back. They are the best list of missing metrics.
+
+**The model is a setting, the checks are not.** Any provider can write the plan, because nothing relies on it being right. Access rules are added after planning and do not depend on the model either.

@@ -44,11 +44,11 @@ A model may write the plan, but it must quote the words behind each part, and co
 
 The second row is the open part of the problem. If a model claims that "online" belongs to the metric, code cannot always tell.
 
-**The same with a real model.** Qwen3 0.6B, a very small language model, planned all 40 test questions:
+**The same with a real model.** Qwen3 0.6B, a very small language model running on Ollama, planned all 40 test questions:
 
 | | Answered correctly | Asked back | **Confident wrong answer** |
 | --- | --- | --- | --- |
-| Without the checks | 0 | 27 | **13** |
+| Without the checks | 0 | 28 | **12** |
 | With the checks | 0 | 40 | **0** |
 
 This model is far too small for the task, and it invented filters nobody asked for. The checks stopped every one. That is why the rules answer first, and a model is asked only when they give up.
@@ -90,20 +90,25 @@ DEMO_MODE=1 uvicorn retail_copilot.api:create_app --factory
 pytest -q
 ```
 
-**Try a live model** with any service that offers a chat-completions endpoint. Set its key as `MODEL_API_KEY`, then:
+## Choose any language model
+
+It works without one. To add one, name it as `provider/model`, on your computer or behind a hosted API:
 
 ```bash
-retail-copilot eval --model-url https://provider.example/v1 --model MODEL_NAME
+retail-copilot llms                          # what is available, and what is missing
+retail-copilot llms ollama/qwen3:8b          # test one model
+retail-copilot ask "Sales income of grocery in Q3 2026" --llm ollama/qwen3:8b
+
+export LLM=ollama/qwen3:8b,openai/MODEL       # for the service: the second is used if the first fails
+retail-copilot eval --llm ollama/qwen3:8b   # accuracy, tokens and time, in reports/
 ```
 
-The report in `reports/` includes accuracy, tokens and response times. It also includes cost if you add `--input-price` and `--output-price`.
-
-This runs the test questions with and without the checks on the model's plans.
+Built in: Ollama, LM Studio, vLLM, OpenAI, Azure OpenAI, Anthropic, Gemini, Groq, Mistral, DeepSeek, OpenRouter, and any other chat-completions address. Callers may also pick a model for a single request from a list that you control. [docs/MODELS.md](docs/MODELS.md) explains settings, failures and what was tested live.
 
 ## Still unsolved here
 
 - One error in 40 questions still allows a true rate of up to about 13%. A larger question set from real users is needed.
 - The check catches ignored words, not misunderstood ones.
-- Only a very small language model has been tested. A larger one should answer more, and the command above measures it.
+- Only a very small language model has been tested. A larger one should answer more, and `retail-copilot eval --llm` measures it.
 
 See [docs/DESIGN.md](docs/DESIGN.md) for the security argument.

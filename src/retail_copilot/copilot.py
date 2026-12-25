@@ -18,6 +18,7 @@ class Reply(BaseModel):
     rows: list[tuple] = []
     plan: Plan | None = None
     sql: str | None = None
+    planned_by: str | None = None  # "rules", or the model that read the question
 
 
 def describe(p: Plan) -> str:

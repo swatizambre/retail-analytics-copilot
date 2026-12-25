@@ -7,7 +7,7 @@
 | `AUTH_JWKS_URL`, `AUTH_ISSUER`, `AUTH_AUDIENCE` | Your sign-in service (OpenID Connect). Without them the service does not start |
 | `DEMO_MODE=1` | Accepts unsigned identities in `X-Demo-User`, `X-Demo-Roles` and `X-Demo-Claims`. Only for one computer |
 | `RETAIL_DB` | SQLite file with the tables from `database.py`. Without it, demo data is used |
-| `MODEL_URL`, `MODEL_NAME`, `MODEL_API_KEY` | Optional language model for questions that the rules do not understand |
+| `LLM`, `LLM_CHOICES`, and a key such as `OPENAI_API_KEY` | Optional language models, see [MODELS.md](MODELS.md) |
 | `MAX_IN_FLIGHT` | Requests at the same time in one process. More get "503, try again" at once |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | Where to send traces |
 
@@ -36,6 +36,7 @@ Memory stayed between 76 and 78 MB over 16,000 requests.
 
 | What you see | Likely cause | What to do |
 | --- | --- | --- |
+| Replies are correct but the model is never used | It is down or misconfigured, and the fallback works | Search the log for "model", and run `retail-copilot llms PROVIDER/MODEL` |
 | Everyone gets 403 | The token has no `regions` claim | Add it in the sign-in service |
 | "query took too long" | A heavy SQL query | Add an index or a summary table. Do not raise the limit first |
 | A number looks wrong | The definition may differ from the reader's | Compare the sentence above the result with the definition in `semantic.py` |

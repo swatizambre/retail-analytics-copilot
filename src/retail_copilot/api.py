@@ -2,6 +2,7 @@
 
 Claims: `regions` (a list) limits every answer. The role `sql_analyst` may send SQL.
 RETAIL_DB is the path of a SQLite file with the tables in database.py. Without it, demo data is used.
+LLM adds a language model for questions that the rules do not understand, see llm.py.
 """
 
 from __future__ import annotations
@@ -12,14 +13,13 @@ from collections.abc import Callable
 from functools import partial
 from pathlib import Path
 
-import httpx
 from fastapi import Depends, FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
 from .copilot import Reply, answer
 from .database import REGIONS, QueryError, create, run
 from .guard import Blocked, check_sql
-from .llm import ChatClient
+from .llm import Choices, UnknownModel, forget_model, used_model
 from .model_planner import ModelPlanner
 from .planner import plan, plan_with_help
 from .semantic import Plan
@@ -29,22 +29,31 @@ from .tracing import setup
 
 class Question(BaseModel):
     question: str = Field(min_length=3, max_length=300)
+    llm: str | None = Field(default=None, max_length=200)  # one of GET /models
 
 
 class Sql(BaseModel):
     sql: str = Field(min_length=8, max_length=4000)
 
 
-def planner_from_env() -> Callable[[str], Plan]:
-    """MODEL_URL and MODEL_NAME let a language model help when the rules give up."""
-    url, name = os.environ.get("MODEL_URL"), os.environ.get("MODEL_NAME")
-    if not (url and name):
-        return plan
-    chat = ChatClient(url, name, httpx.Client(timeout=15), attempts=2, pause=0.3)
-    return partial(plan_with_help, model=ModelPlanner(chat, remember=False))
+def planner_for(choices: Choices, name: str | None = None) -> Callable[[str], Plan]:
+    """A language model helps only when the rules give up."""
+    chat = choices.pick(name)
+    return partial(plan_with_help, model=ModelPlanner(chat, remember=False)) if chat else plan
 
 
-def create_app() -> FastAPI:
+def ask_with(
+    choices: Choices, llm: str | None, db: Path, question: str, regions: list[str] | None = None
+) -> Reply:
+    planner = planner_for(choices, llm)
+    forget_model()
+    reply = answer(db, question, regions, planner)
+    if reply.status == "answer":
+        reply.planned_by = used_model() or "rules"
+    return reply
+
+
+def create_app(choices: Choices | None = None) -> FastAPI:
     setup()
     user = Depends(Auth())
     if configured := os.environ.get("RETAIL_DB"):
@@ -52,7 +61,7 @@ def create_app() -> FastAPI:
     else:
         path = Path(tempfile.mkdtemp()) / "retail.db"
         create(path)
-    planner = planner_from_env()
+    choices = choices or Choices.from_env(timeout=15, attempts=2, pause=0.3)
     app = FastAPI(title="Retail analytics copilot")
 
     def scope(caller: Caller) -> list[str]:
@@ -68,7 +77,14 @@ def create_app() -> FastAPI:
 
     @app.post("/ask")
     def ask(body: Question, caller: Caller = user) -> Reply:
-        return answer(path, body.question, scope(caller), planner)
+        try:
+            return ask_with(choices, body.llm, path, body.question, scope(caller))
+        except UnknownModel as e:
+            raise HTTPException(422, str(e)) from e
+
+    @app.get("/models")
+    def models(_: Caller = user) -> dict:
+        return choices.describe()
 
     @app.post("/sql")
     def sql(body: Sql, caller: Caller = user) -> dict:

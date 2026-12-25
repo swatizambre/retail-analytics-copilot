@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "retail-analytics-copilot"
-version = "0.3.0"
+version = "0.4.0"
 description = "Natural-language analytics that asks instead of returning a confident wrong number."
 readme = "README.md"
 requires-python = ">=3.11"
