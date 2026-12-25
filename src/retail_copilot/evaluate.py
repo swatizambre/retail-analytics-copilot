@@ -101,12 +101,12 @@ def evaluate(root: Path = Path(".")) -> dict:
     return out
 
 
-def evaluate_model(chat: ChatClient, root: Path = Path(".")) -> dict:
+def evaluate_model(chat: ChatClient, root: Path = Path("."), split: str = "test") -> dict:
     """The test questions with a live model, with and without the checks on its plans."""
     questions = [
         json.loads(x) for x in (root / "data/questions.jsonl").read_text("utf-8").splitlines() if x
     ]
-    test, planner = [q for q in questions if q["split"] == "test"], ModelPlanner(chat)
+    test, planner = [q for q in questions if q["split"] == split], ModelPlanner(chat)
     with tempfile.TemporaryDirectory() as tmp:
         db = Path(tmp) / "r.db"
         create(db)

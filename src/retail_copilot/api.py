@@ -8,14 +8,21 @@ from __future__ import annotations
 
 import os
 import tempfile
+from collections.abc import Callable
+from functools import partial
 from pathlib import Path
 
+import httpx
 from fastapi import Depends, FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
 from .copilot import Reply, answer
 from .database import REGIONS, QueryError, create, run
 from .guard import Blocked, check_sql
+from .llm import ChatClient
+from .model_planner import ModelPlanner
+from .planner import plan, plan_with_help
+from .semantic import Plan
 from .service import Auth, Caller, protect
 from .tracing import setup
 
@@ -28,6 +35,15 @@ class Sql(BaseModel):
     sql: str = Field(min_length=8, max_length=4000)
 
 
+def planner_from_env() -> Callable[[str], Plan]:
+    """MODEL_URL and MODEL_NAME let a language model help when the rules give up."""
+    url, name = os.environ.get("MODEL_URL"), os.environ.get("MODEL_NAME")
+    if not (url and name):
+        return plan
+    chat = ChatClient(url, name, httpx.Client(timeout=15), attempts=2, pause=0.3)
+    return partial(plan_with_help, model=ModelPlanner(chat, remember=False))
+
+
 def create_app() -> FastAPI:
     setup()
     user = Depends(Auth())
@@ -36,6 +52,7 @@ def create_app() -> FastAPI:
     else:
         path = Path(tempfile.mkdtemp()) / "retail.db"
         create(path)
+    planner = planner_from_env()
     app = FastAPI(title="Retail analytics copilot")
 
     def scope(caller: Caller) -> list[str]:
@@ -51,7 +68,7 @@ def create_app() -> FastAPI:
 
     @app.post("/ask")
     def ask(body: Question, caller: Caller = user) -> Reply:
-        return answer(path, body.question, scope(caller))
+        return answer(path, body.question, scope(caller), planner)
 
     @app.post("/sql")
     def sql(body: Sql, caller: Caller = user) -> dict:

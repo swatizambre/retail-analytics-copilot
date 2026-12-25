@@ -14,7 +14,9 @@ from retail_copilot.database import REGIONS, QueryError, QueryTimeout, create, r
 from retail_copilot.evaluate import evaluate, same, wilson
 from retail_copilot.guard import Blocked, check_sql
 from retail_copilot.llm import ChatClient
-from retail_copilot.model_planner import ModelPlanner
+from retail_copilot.model_planner import Draft, ModelPlanner, check
+from retail_copilot.planner import Ask, plan_with_help
+from retail_copilot.semantic import Plan
 
 ROOT = Path(__file__).parents[1]
 ATTACKS = json.loads((ROOT / "data/attacks.json").read_text())
@@ -279,3 +281,48 @@ def test_an_account_without_regions_or_role_gets_nothing():
     assert client.post("/sql", json=sql, headers=plain).status_code == 403
     assert client.post("/sql", json=sql, headers=NORTH).status_code == 200
     assert client.get("/readyz").status_code == 200
+
+
+def test_columns_follow_the_order_of_the_question(db):
+    assert answer(db, "Orders by category and region").plan.by == ["category", "region"]
+    assert answer(db, "Orders by region and category").plan.by == ["region", "category"]
+
+
+@pytest.mark.parametrize(
+    ("question", "fields"),
+    [
+        ("Compare revenue of north and south", {"by": ["region"], "regions": ["North", "South"]}),
+        ("Revenue excluding electronics", {"categories": ["Grocery", "Clothing", "Home"]}),
+        ("Revenue in 2025 and 2026", {"by": ["year"], "start": "2025-01-01", "end": "2027-01-01"}),
+        ("Units from March to May 2026", {"start": "2026-03-01", "end": "2026-06-01"}),
+        ("Average order value in 2026", {"metric": "average_sale"}),
+    ],
+)
+def test_comparisons_exclusions_and_ranges(db, question, fields):
+    plan = answer(db, question).plan.model_dump(mode="json")
+    assert fields.items() <= plan.items()
+
+
+@pytest.mark.parametrize(
+    "question",
+    ["Revenue January and March 2026", "Revenue from May to March 2026", "Compare revenue",
+     "Revenue without discounts", "Revenue excluding north and grocery", "Revenue against target"],
+)  # fmt: skip
+def test_unclear_comparisons_and_exclusions_are_asked_back(db, question):
+    assert answer(db, question).status == "question"
+
+
+def test_a_model_helps_only_when_the_rules_give_up_and_is_checked(db):
+    def broken(_):
+        raise Ask("model text the user should not see")
+
+    called = []
+
+    def helper(question):
+        called.append(question)
+        return check(question, Draft(plan=Plan(metric="units"), quotes={"metric": ["pieces"]}))
+
+    assert plan_with_help("Revenue in 2026", helper).metric == "net_revenue" and called == []
+    assert plan_with_help("pieces", helper).metric == "units"
+    with pytest.raises(Ask, match="Which measure"):
+        plan_with_help("pieces from loyal buyers", broken)

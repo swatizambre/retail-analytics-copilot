@@ -41,7 +41,7 @@ pre { white-space:pre-wrap; overflow-wrap:anywhere; font-size:.85rem; background
 <script src="https://cdn.jsdelivr.net/pyodide/v314.0.8/full/pyodide.js"></script>
 <script>
 const $ = id => document.getElementById(id), out = $("out");
-const EXAMPLES = ["Revenue from online orders in 2026", "Return rate by category in 2025", "Revenue in March", "Gross margin by region in Q2 2026"];
+const EXAMPLES = ["Revenue from online orders in 2026", "Return rate by category in 2025", "Compare revenue of north and south in 2026", "Revenue in March", "Gross margin by region in Q2 2026"];
 const add = (parent, tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; parent.append(e); return e; };
 let ask;
 for (const r of ["North", "South", "West"]) {
@@ -55,7 +55,7 @@ function show() {
   out.replaceChildren();
   if (r.status === "question") { add(out, "p", r.text, "ask"); return; }
   add(out, "p", r.text + ".");
-  const rate = r.plan.metric === "return_rate", money = /revenue|margin/.test(r.plan.metric);
+  const rate = r.plan.metric === "return_rate", money = /revenue|margin|average_sale/.test(r.plan.metric);
   const format = v => v === null ? "no data" : typeof v !== "number" ? v : rate ? (v * 100).toFixed(1) + "%" : (money ? "₹" : "") + v.toLocaleString("en-IN", { maximumFractionDigits: 0 });
   const table = add(add(out, "div", undefined, "scroll"), "table"), head = add(add(table, "thead"), "tr"), body = add(table, "tbody");
   for (const h of [...r.plan.by, r.plan.metric.replace("_", " ")]) add(head, "th", h[0].toUpperCase() + h.slice(1));

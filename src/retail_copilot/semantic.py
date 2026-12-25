@@ -7,7 +7,9 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-Metric = Literal["net_revenue", "gross_revenue", "units", "orders", "return_rate", "gross_margin"]
+Metric = Literal[
+    "net_revenue", "gross_revenue", "units", "orders", "return_rate", "gross_margin", "average_sale"
+]
 Dimension = Literal["region", "city", "category", "product", "month", "year"]
 
 METRICS: dict[str, tuple[str, str]] = {
@@ -26,6 +28,7 @@ METRICS: dict[str, tuple[str, str]] = {
         "SUM(CASE WHEN s.returned=0 THEN s.amount - p.cost * s.quantity ELSE 0 END)",
         "net sales value minus product cost",
     ),
+    "average_sale": ("AVG(s.amount)", "average value of one sale, including returned ones"),
 }
 DIMENSIONS = {
     "region": "t.region",

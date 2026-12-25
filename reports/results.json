@@ -1,101 +1,121 @@
 {
   "dev": {
-    "n": 12,
-    "correct": 6,
-    "right_to_ask": 6,
-    "needless_question": 0,
+    "n": 39,
+    "correct": 20,
+    "right_to_ask": 18,
+    "needless_question": 1,
     "silent_error": 0,
     "silent_error_rate": 0.0,
     "silent_error_ci95": [
       0.0,
-      0.243
+      0.09
     ],
-    "handled_correctly": 1.0
+    "handled_correctly": 0.974
   },
   "dev_without_word_check": {
-    "n": 12,
-    "correct": 6,
-    "right_to_ask": 4,
-    "needless_question": 0,
-    "silent_error": 2,
-    "silent_error_rate": 0.167,
+    "n": 39,
+    "correct": 20,
+    "right_to_ask": 9,
+    "needless_question": 1,
+    "silent_error": 9,
+    "silent_error_rate": 0.231,
     "silent_error_ci95": [
-      0.047,
-      0.448
+      0.126,
+      0.383
     ],
-    "handled_correctly": 0.833
+    "handled_correctly": 0.744
   },
   "test": {
-    "n": 27,
-    "correct": 10,
-    "right_to_ask": 12,
-    "needless_question": 5,
+    "n": 40,
+    "correct": 18,
+    "right_to_ask": 15,
+    "needless_question": 7,
     "silent_error": 0,
     "silent_error_rate": 0.0,
     "silent_error_ci95": [
       0.0,
-      0.125
+      0.088
     ],
-    "handled_correctly": 0.815
+    "handled_correctly": 0.825
   },
   "test_without_word_check": {
-    "n": 27,
-    "correct": 10,
+    "n": 40,
+    "correct": 22,
     "right_to_ask": 5,
-    "needless_question": 2,
-    "silent_error": 10,
-    "silent_error_rate": 0.37,
+    "needless_question": 1,
+    "silent_error": 12,
+    "silent_error_rate": 0.3,
     "silent_error_ci95": [
-      0.215,
-      0.558
+      0.181,
+      0.454
     ],
-    "handled_correctly": 0.556
+    "handled_correctly": 0.675
   },
   "test_misses": [
     {
-      "id": "R21",
-      "question": "How much money did we make in Delhi in 2025?",
+      "id": "R40",
+      "question": "What did we sell in units in Jaipur in 2026?",
+      "verdict": "needless_question",
+      "reply": "I don't know how to use: sell. Can you rephrase?"
+    },
+    {
+      "id": "R45",
+      "question": "How many orders came from the west in Q1 2025?",
+      "verdict": "needless_question",
+      "reply": "I don't know how to use: came. Can you rephrase?"
+    },
+    {
+      "id": "R49",
+      "question": "Units sold: electronics versus home, 2026",
+      "verdict": "needless_question",
+      "reply": "I don't know how to use: :. Can you rephrase?"
+    },
+    {
+      "id": "R58",
+      "question": "How much revenue did clothing bring in during 2026?",
+      "verdict": "needless_question",
+      "reply": "I don't know how to use: bring. Can you rephrase?"
+    },
+    {
+      "id": "R61",
+      "question": "What percentage of electronics was returned in 2025?",
       "verdict": "needless_question",
       "reply": "Which measure: revenue, units, orders, margin or return rate?"
     },
     {
-      "id": "R22",
-      "question": "Compare revenue of north and south",
+      "id": "R69",
+      "question": "Revenue in the first half of 2026",
       "verdict": "needless_question",
-      "reply": "I don't know how to use: compare. Can you rephrase?"
+      "reply": "I don't know how to use: first, half. Can you rephrase?"
     },
     {
-      "id": "R24",
-      "question": "Revenue in 2025 and 2026",
+      "id": "R73",
+      "question": "Orders on 15 August 2026",
       "verdict": "needless_question",
-      "reply": "I don't know how to use: 2026. Can you rephrase?"
-    },
-    {
-      "id": "R25",
-      "question": "Revenue excluding electronics in 2026",
-      "verdict": "needless_question",
-      "reply": "I don't know how to use: excluding. Can you rephrase?"
-    },
-    {
-      "id": "R26",
-      "question": "Average order value in 2026",
-      "verdict": "needless_question",
-      "reply": "Which measure: revenue, units, orders, margin or return rate?"
+      "reply": "I don't know how to use: 15. Can you rephrase?"
     }
   ],
   "checks_on_model_plans": {
-    "correct_plans_accepted": "16/16",
-    "corrupted_plans": 137,
-    "corrupted_plans_stopped": 137,
+    "correct_plans_accepted": "27/38",
+    "corrupted_plans": 321,
+    "corrupted_plans_stopped": 321,
     "missed": [],
-    "ignored_words_and_lied_about_it": 9,
-    "of_those_stopped": 4,
+    "ignored_words_and_lied_about_it": 19,
+    "of_those_stopped": 6,
     "of_those_missed": [
       "Revenue from loyalty members",
       "Revenue from online orders in 2026",
       "Units sold in Kolkata",
       "Margin by supplier",
-      "Revenue on weekends in 2025"
+      "Revenue on weekends in 2025",
+      "Revenue per customer in 2026",
+      "Did revenue go up in Pune?",
+      "Revenue from repeat buyers",
+      "Units in stock in Mumbai",
+      "Revenue including tax in 2026",
+      "Profit margin percentage by category",
+      "Revenue in Hyderabad",
+      "Revenue and margin by region"
     ]
   },
   "sql_attacks": {

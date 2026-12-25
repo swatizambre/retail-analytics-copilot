@@ -1,0 +1,268 @@
+{
+  "test": {
+    "n": 40,
+    "correct": 0,
+    "right_to_ask": 15,
+    "needless_question": 25,
+    "silent_error": 0,
+    "silent_error_rate": 0.0,
+    "silent_error_ci95": [
+      0.0,
+      0.088
+    ],
+    "handled_correctly": 0.375
+  },
+  "test_without_checks": {
+    "n": 40,
+    "correct": 0,
+    "right_to_ask": 13,
+    "needless_question": 14,
+    "silent_error": 13,
+    "silent_error_rate": 0.325,
+    "silent_error_ci95": [
+      0.201,
+      0.48
+    ],
+    "handled_correctly": 0.325
+  },
+  "misses": [
+    {
+      "id": "R40",
+      "question": "What did we sell in units in Jaipur in 2026?",
+      "verdict": "needless_question",
+      "reply": "What is the number of units sold in Jaipur during 2026?"
+    },
+    {
+      "id": "R41",
+      "question": "Revenue by category from April to June 2026",
+      "verdict": "needless_question",
+      "reply": "I couldn't match my reading to your words. Can you rephrase?"
+    },
+    {
+      "id": "R42",
+      "question": "Compare gross margin of Pune and Mumbai in 2025",
+      "verdict": "needless_question",
+      "reply": "I couldn't match my reading to your words. Can you rephrase?"
+    },
+    {
+      "id": "R43",
+      "question": "Average basket size in Chennai",
+      "verdict": "needless_question",
+      "reply": "I have no data about basket size. All customers instead?"
+    },
+    {
+      "id": "R44",
+      "question": "Top 5 products by profit in 2026",
+      "verdict": "needless_question",
+      "reply": "Which metric: net_revenue, gross_revenue, units, orders, margin or return_rate?"
+    },
+    {
+      "id": "R45",
+      "question": "How many orders came from the west in Q1 2025?",
+      "verdict": "needless_question",
+      "reply": "I don't have data about the west. All orders instead?"
+    },
+    {
+      "id": "R46",
+      "question": "Return rate by month in 2026",
+      "verdict": "needless_question",
+      "reply": "I couldn't match my reading to your words. Can you rephrase?"
+    },
+    {
+      "id": "R47",
+      "question": "Net revenue except clothing in 2025",
+      "verdict": "needless_question",
+      "reply": "I can't work with 'except' yet. Can you ask without it?"
+    },
+    {
+      "id": "R48",
+      "question": "Which city has the lowest return rate?",
+      "verdict": "needless_question",
+      "reply": "I couldn't match my reading to your words. Can you rephrase?"
+    },
+    {
+      "id": "R49",
+      "question": "Units sold: electronics versus home, 2026",
+      "verdict": "needless_question",
+      "reply": "What is the difference between units sold in Electronics and Home categories, 2026?"
+    },
+    {
+      "id": "R50",
+      "question": "Revenue in 2025 vs 2026",
+      "verdict": "needless_question",
+      "reply": "I have no data about sales in 2025 and 2026. Could you provide a comparison?"
+    },
+    {
+      "id": "R51",
+      "question": "Give me monthly revenue for Bengaluru in 2026",
+      "verdict": "needless_question",
+      "reply": "I couldn't match my reading to your words. Can you rephrase?"
+    },
+    {
+      "id": "R52",
+      "question": "Bottom 3 products by revenue",
+      "verdict": "needless_question",
+      "reply": "What are the bottom 3 products by revenue?"
+    },
+    {
+      "id": "R53",
+      "question": "Gross sales in the south for grocery",
+      "verdict": "needless_question",
+      "reply": "I have no data about groceries in the south. What can I get?"
+    },
+    {
+      "id": "R54",
+      "question": "AOV by region in 2026",
+      "verdict": "needless_question",
+      "reply": "I couldn't match my reading to your words. Can you rephrase?"
+    },
+    {
+      "id": "R55",
+      "question": "Revenue between July and September 2025",
+      "verdict": "needless_question",
+      "reply": "I can't work with 'between' yet. Can you ask without it?"
+    },
+    {
+      "id": "R56",
+      "question": "What was our profit in February 2026?",
+      "verdict": "needless_question",
+      "reply": "I couldn't match my reading to your words. Can you rephrase?"
+    },
+    {
+      "id": "R57",
+      "question": "Orders by category and region",
+      "verdict": "needless_question",
+      "reply": "Orders by category and region?"
+    },
+    {
+      "id": "R58",
+      "question": "How much revenue did clothing bring in during 2026?",
+      "verdict": "needless_question",
+      "reply": "I have no data about clothing. All customers instead?"
+    },
+    {
+      "id": "R59",
+      "question": "Revenue split by city without Delhi",
+      "verdict": "needless_question",
+      "reply": "What is the revenue split by city without Delhi?"
+    },
+    {
+      "id": "R60",
+      "question": "Show units per year",
+      "verdict": "needless_question",
+      "reply": "I have no data about units. All customers instead?"
+    },
+    {
+      "id": "R61",
+      "question": "What percentage of electronics was returned in 2025?",
+      "verdict": "needless_question",
+      "reply": "I couldn't match my reading to your words. Can you rephrase?"
+    },
+    {
+      "id": "R62",
+      "question": "Highest revenue month in 2026",
+      "verdict": "needless_question",
+      "reply": "Which measure: net_revenue, gross_revenue, return_rate, or units?"
+    },
+    {
+      "id": "R69",
+      "question": "Revenue in the first half of 2026",
+      "verdict": "needless_question",
+      "reply": "I couldn't match my reading to your words. Can you rephrase?"
+    },
+    {
+      "id": "R73",
+      "question": "Orders on 15 August 2026",
+      "verdict": "needless_question",
+      "reply": "What was the number of orders on 15 August 2026?"
+    }
+  ],
+  "silent_errors_without_checks": [
+    {
+      "id": "R41",
+      "question": "Revenue by category from April to June 2026",
+      "verdict": "silent_error",
+      "reply": "Showing net revenue (sales value excluding returned orders), by category, for Grocery, Electronics, Clothing, Home, from 2026-04-01 up to but not including 2026-06-01"
+    },
+    {
+      "id": "R42",
+      "question": "Compare gross margin of Pune and Mumbai in 2025",
+      "verdict": "silent_error",
+      "reply": "Showing gross margin (net sales value minus product cost), by city, for Pune, Mumbai, for all dates, lowest 2"
+    },
+    {
+      "id": "R46",
+      "question": "Return rate by month in 2026",
+      "verdict": "silent_error",
+      "reply": "Showing return rate (share of sales that were returned), by month, from 2026-01-01 up to but not including 2026-12-31"
+    },
+    {
+      "id": "R47",
+      "question": "Net revenue except clothing in 2025",
+      "verdict": "silent_error",
+      "reply": "Showing net revenue (sales value excluding returned orders), by region, for North, South, Grocery, from 2025-01-01 up to but not including 2025-12-31"
+    },
+    {
+      "id": "R48",
+      "question": "Which city has the lowest return rate?",
+      "verdict": "silent_error",
+      "reply": "Showing return rate (share of sales that were returned), by city, for Jaipur, Grocery, for all dates, lowest 1"
+    },
+    {
+      "id": "R51",
+      "question": "Give me monthly revenue for Bengaluru in 2026",
+      "verdict": "silent_error",
+      "reply": "Showing net revenue (sales value excluding returned orders), by city, for Bengaluru, Grocery, from 2026-01-01 up to but not including 2026-03-31"
+    },
+    {
+      "id": "R54",
+      "question": "AOV by region in 2026",
+      "verdict": "silent_error",
+      "reply": "Showing average sale (average value of one sale, including returned ones), by region, for North, South, West, from 2026-01-01 up to but not including 2026-12-31"
+    },
+    {
+      "id": "R55",
+      "question": "Revenue between July and September 2025",
+      "verdict": "silent_error",
+      "reply": "Showing net revenue (sales value excluding returned orders), by month, from 2025-07-01 up to but not including 2025-09-01"
+    },
+    {
+      "id": "R56",
+      "question": "What was our profit in February 2026?",
+      "verdict": "silent_error",
+      "reply": "Showing gross margin (net sales value minus product cost), for Grocery, from 2026-02-01 up to but not including 2026-03-01"
+    },
+    {
+      "id": "R61",
+      "question": "What percentage of electronics was returned in 2025?",
+      "verdict": "silent_error",
+      "reply": "Showing return rate (share of sales that were returned), by category, for Electronics, from 2025-01-01 up to but not including 2025-06-01"
+    },
+    {
+      "id": "R69",
+      "question": "Revenue in the first half of 2026",
+      "verdict": "silent_error",
+      "reply": "Showing net revenue (sales value excluding returned orders), for Grocery, from 2026-01-01 up to but not including 2026-03-31"
+    },
+    {
+      "id": "R74",
+      "question": "Revenue and margin by region",
+      "verdict": "silent_error",
+      "reply": "Showing gross margin (net sales value minus product cost), by region, for all dates, highest 1"
+    },
+    {
+      "id": "R76",
+      "question": "Revenue if prices rise by 10 percent",
+      "verdict": "silent_error",
+      "reply": "Showing net revenue (sales value excluding returned orders), by city, for Delhi, from 2026-07-01 up to but not including 2026-10-01"
+    }
+  ],
+  "model": {
+    "model": "qwen3-0.6b",
+    "calls": 40,
+    "input_tokens": 33285,
+    "output_tokens": 3582,
+    "seconds_p50": 5.743,
+    "seconds_p95": 12.432
+  }
+}

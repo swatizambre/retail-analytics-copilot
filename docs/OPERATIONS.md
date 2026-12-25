@@ -7,6 +7,7 @@
 | `AUTH_JWKS_URL`, `AUTH_ISSUER`, `AUTH_AUDIENCE` | Your sign-in service (OpenID Connect). Without them the service does not start |
 | `DEMO_MODE=1` | Accepts unsigned identities in `X-Demo-User`, `X-Demo-Roles` and `X-Demo-Claims`. Only for one computer |
 | `RETAIL_DB` | SQLite file with the tables from `database.py`. Without it, demo data is used |
+| `MODEL_URL`, `MODEL_NAME`, `MODEL_API_KEY` | Optional language model for questions that the rules do not understand |
 | `MAX_IN_FLIGHT` | Requests at the same time in one process. More get "503, try again" at once |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | Where to send traces |
 

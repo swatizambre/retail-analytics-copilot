@@ -24,6 +24,10 @@ The guard works on the parsed syntax tree, with lists of what is allowed. Anythi
 
 **An empty result is a silent error too.** "Delhi and south" became "in Delhi and in the south", which matches nothing, and the empty total looked like an answer. Plans that contradict themselves or fall outside the data are now questions.
 
+**Rules first, a model second.** Rules are fast, free and predictable, so they answer what they fully understand. If they give up, a configured model may try, and its plan passes the same checks. If that fails too, the user sees the question from the rules, because it names the word that was not understood.
+
+**Test what a server really supports.** Some model servers answer "500" to an unknown way of asking for structured output, and others accept it and ignore it. The client tries each way on a tiny schema and uses the first whose reply obeys. Evaluations stop without a score if any call failed. An early run looked normal although every call had failed.
+
 **Limit of the corruption test.** The correct plans come from the rule-based planner, and the checks share its vocabulary. The test therefore covers familiar wording. Only a live model on real questions can show how the checks handle the rest.
 
 **A demo without a server.** The page loads Python in the browser and runs the same package that the tests cover. Nothing has to be hosted, paid for or kept secret.

@@ -6,6 +6,8 @@ import re
 import tempfile
 from pathlib import Path
 
+import httpx
+
 from .copilot import answer
 from .database import create
 from .evaluate import evaluate, evaluate_model
@@ -36,7 +38,7 @@ def main(argv: list[str] | None = None) -> int:
     if a.cmd == "eval" and a.model_url:
         if not a.model:
             p.error("--model is required with --model-url")
-        chat = ChatClient(a.model_url, a.model)
+        chat = ChatClient(a.model_url, a.model, httpx.Client(timeout=120))
         r = evaluate_model(chat)
         r["model"] = chat.summary(a.input_price, a.output_price)
         name = "live-" + re.sub(r"[^A-Za-z0-9.]+", "-", a.model) + ".json"
