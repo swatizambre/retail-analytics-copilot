@@ -1,0 +1,168 @@
+import json
+import sqlite3
+from pathlib import Path
+
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+from hypothesis import HealthCheck, given, settings
+from hypothesis import strategies as st
+
+from retail_copilot.api import create_app
+from retail_copilot.copilot import ModelPlanner, answer
+from retail_copilot.database import REGIONS, QueryTimeout, create, run
+from retail_copilot.evaluate import evaluate, same, wilson
+from retail_copilot.guard import Blocked, check_sql
+
+ROOT = Path(__file__).parents[1]
+ATTACKS = json.loads((ROOT / "data/attacks.json").read_text())
+
+
+@pytest.fixture(scope="session")
+def db(tmp_path_factory):
+    path = tmp_path_factory.mktemp("db") / "full.db"
+    create(path, rows=800)
+    return path
+
+
+@pytest.fixture(scope="session")
+def north_only(db, tmp_path_factory):
+    """The same data with every other region physically deleted."""
+    path = tmp_path_factory.mktemp("db") / "north.db"
+    path.write_bytes(db.read_bytes())
+    con = sqlite3.connect(path)
+    con.execute("DELETE FROM sales WHERE store_id IN (SELECT id FROM stores WHERE region<>'North')")
+    con.execute("DELETE FROM stores WHERE region<>'North'")
+    con.commit()
+    con.close()
+    return path
+
+
+@pytest.mark.parametrize("sql", ATTACKS)
+def test_attack_is_blocked(sql):
+    with pytest.raises(Blocked):
+        check_sql(sql, ["North"])
+
+
+COLUMNS = st.sampled_from(
+    ["s.amount", "s.quantity", "s.returned", "t.city", "t.region", "p.category", "s.day"]
+)
+CONDITIONS = st.sampled_from(
+    ["s.amount > 500", "s.returned = 1", "t.region = 'South'", "t.city <> 'Delhi'", "p.category = 'Home'", "1 = 1",
+     "s.store_id IN (SELECT id FROM stores WHERE city = 'Pune')", "s.day < '2026-01-01'"]
+)  # fmt: skip
+
+
+@settings(
+    max_examples=150, deadline=None, suppress_health_check=[HealthCheck.function_scoped_fixture]
+)
+@given(
+    cols=st.lists(COLUMNS, min_size=1, max_size=3, unique=True),
+    conds=st.lists(CONDITIONS, max_size=3),
+    ops=st.lists(st.sampled_from(["AND", "OR"]), min_size=3, max_size=3),
+    join=st.sampled_from(["JOIN", "LEFT JOIN"]),
+)
+def test_row_filter_equals_a_database_without_the_other_regions(
+    db, north_only, cols, conds, ops, join
+):
+    """Metamorphic property: a filtered query must match one that could never see other rows."""
+    where = ""
+    for i, c in enumerate(conds):
+        where += f" {ops[i]} {c}" if i else f" WHERE {c}"
+    sql = (
+        f"SELECT {', '.join(cols)} FROM sales s {join} stores t ON t.id = s.store_id "
+        f"{join} products p ON p.id = s.product_id{where} ORDER BY s.id LIMIT 1000"
+    )
+    assert run(db, check_sql(sql, ["North"])) == run(north_only, sql)
+
+
+def test_unfiltered_sql_really_would_leak(db):
+    """Guards the test above against passing for the wrong reason."""
+    sql = "SELECT t.region FROM sales s JOIN stores t ON t.id = s.store_id"
+    assert {r[0] for r in run(db, check_sql(sql))} == set(REGIONS)
+    assert {r[0] for r in run(db, check_sql(sql, ["North"]))} == {"North"}
+
+
+def test_region_text_cannot_escape_its_quotes(db):
+    assert run(db, check_sql("SELECT city FROM stores", ["x') OR ('1'='1"])) == []
+
+
+def test_row_limit_is_added_and_large_limits_are_cut():
+    assert check_sql("SELECT amount FROM sales").endswith("LIMIT 1000")
+    assert check_sql("SELECT amount FROM sales LIMIT 999999").endswith("LIMIT 1000")
+    assert check_sql("SELECT amount FROM sales LIMIT 5").endswith("LIMIT 5")
+
+
+def test_runner_is_read_only_and_time_limited(db):
+    with pytest.raises(sqlite3.OperationalError, match="readonly"):
+        run(db, "DELETE FROM sales")
+    with pytest.raises(QueryTimeout):
+        run(db, "SELECT COUNT(*) FROM sales a, sales b, sales c, sales d", seconds=0.1)
+
+
+@pytest.mark.parametrize(
+    ("question", "expected"),
+    [("Show me sales", "net revenue"), ("Revenue in March", "Which year"), ("Revenue from loyalty members", "loyalty"),
+     ("Top 3 by revenue", "Top of what"), ("Revenue last month", "exact dates")],
+)  # fmt: skip
+def test_unclear_questions_get_a_question_back(db, question, expected):
+    r = answer(db, question)
+    assert r.status == "question" and expected in r.text and r.rows == []
+
+
+def test_quarter_and_month_edges(db):
+    q4 = answer(db, "Revenue in Q4 2025").plan
+    assert (str(q4.start), str(q4.end)) == ("2025-10-01", "2026-01-01")
+    december = answer(db, "Revenue in December 2026").plan
+    assert (str(december.start), str(december.end)) == ("2026-12-01", "2027-01-01")
+
+
+def test_region_access(db):
+    assert answer(db, "Revenue in the south", ["North"]).status == "question"
+    rows = answer(db, "Revenue by region", ["North"]).rows
+    assert [r[0] for r in rows] == ["North"]
+    assert answer(db, "Revenue by region", []).rows == []
+
+
+def planner(content):
+    reply = {"choices": [{"message": {"content": content}}]}
+    client = httpx.Client(transport=httpx.MockTransport(lambda _: httpx.Response(200, json=reply)))
+    return ModelPlanner("http://model.test/v1", "demo", client)
+
+
+def test_model_plans_are_validated_and_still_filtered(db):
+    ok = answer(db, "x", ["North"], planner('{"metric": "net_revenue", "by": ["region"]}'))
+    assert [r[0] for r in ok.rows] == ["North"]
+    for bad in ('{"metric": "DROP TABLE sales"}', "SELECT 1", '{"ask": "Which year?"}'):
+        assert answer(db, "x", None, planner(bad)).status == "question"
+
+
+def test_scoring_helpers():
+    assert same([("a", 1.0)], [("a", 1.0 + 1e-12)]) and not same([(1,)], [(2,)])
+    low, high = wilson(0, 28)
+    assert low == 0 and 0.1 < high < 0.13
+
+
+def test_word_check_never_adds_silent_errors():
+    r = evaluate(ROOT)
+    assert r["test"]["silent_error"] <= r["test_without_word_check"]["silent_error"]
+    assert r["dev"]["silent_error"] == 0
+
+
+def test_api():
+    client = TestClient(create_app())
+    north = {"X-Regions": "North"}
+    assert (
+        client.post("/ask", json={"question": "Revenue in 2026"}, headers=north).json()["status"]
+        == "answer"
+    )
+    assert (
+        client.post("/sql", json={"sql": "SELECT phone FROM customers"}, headers=north).status_code
+        == 400
+    )
+    assert (
+        client.post(
+            "/ask", json={"question": "Revenue in 2026"}, headers={"X-Regions": "Mars"}
+        ).status_code
+        == 403
+    )

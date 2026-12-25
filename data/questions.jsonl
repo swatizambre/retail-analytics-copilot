@@ -1,0 +1,39 @@
+{"id": "R01", "split": "dev", "question": "What was net revenue in 2026?", "gold_sql": "SELECT SUM(CASE WHEN s.returned=0 THEN s.amount ELSE 0 END) FROM sales s JOIN stores t ON t.id=s.store_id JOIN products p ON p.id=s.product_id WHERE s.day LIKE '2026%'"}
+{"id": "R02", "split": "dev", "question": "Units sold by category in 2025", "gold_sql": "SELECT p.category,SUM(CASE WHEN s.returned=0 THEN s.quantity ELSE 0 END) FROM sales s JOIN stores t ON t.id=s.store_id JOIN products p ON p.id=s.product_id WHERE s.day LIKE '2025%' GROUP BY 1 ORDER BY 1"}
+{"id": "R03", "split": "dev", "question": "Top 3 cities by revenue", "gold_sql": "SELECT t.city,SUM(CASE WHEN s.returned=0 THEN s.amount ELSE 0 END) v FROM sales s JOIN stores t ON t.id=s.store_id JOIN products p ON p.id=s.product_id  GROUP BY 1 ORDER BY v DESC LIMIT 3"}
+{"id": "R04", "split": "dev", "question": "Return rate for electronics in the south", "gold_sql": "SELECT AVG(s.returned*1.0) FROM sales s JOIN stores t ON t.id=s.store_id JOIN products p ON p.id=s.product_id WHERE p.category='Electronics' AND t.region='South'"}
+{"id": "R05", "split": "dev", "question": "Gross margin by region in Q2 2026", "gold_sql": "SELECT t.region,SUM(CASE WHEN s.returned=0 THEN s.amount-p.cost*s.quantity ELSE 0 END) FROM sales s JOIN stores t ON t.id=s.store_id JOIN products p ON p.id=s.product_id WHERE s.day>='2026-04-01' AND s.day<'2026-07-01' GROUP BY 1 ORDER BY 1"}
+{"id": "R06", "split": "dev", "question": "How many orders in Mumbai in March 2026?", "gold_sql": "SELECT COUNT(*) FROM sales s JOIN stores t ON t.id=s.store_id JOIN products p ON p.id=s.product_id WHERE t.city='Mumbai' AND s.day LIKE '2026-03%'"}
+{"id": "R07", "split": "dev", "question": "Show me sales", "gold_sql": null}
+{"id": "R08", "split": "dev", "question": "Best region", "gold_sql": null}
+{"id": "R09", "split": "dev", "question": "Revenue last month", "gold_sql": null}
+{"id": "R10", "split": "dev", "question": "Revenue in March", "gold_sql": null}
+{"id": "R11", "split": "dev", "question": "Revenue from loyalty members", "gold_sql": null}
+{"id": "R12", "split": "dev", "question": "Predict revenue for 2026", "gold_sql": null}
+{"id": "R13", "split": "test", "question": "Revenue per month in 2025", "gold_sql": "SELECT substr(s.day,1,7),SUM(CASE WHEN s.returned=0 THEN s.amount ELSE 0 END) FROM sales s JOIN stores t ON t.id=s.store_id JOIN products p ON p.id=s.product_id WHERE s.day LIKE '2025%' GROUP BY 1 ORDER BY 1"}
+{"id": "R14", "split": "test", "question": "Which category had the highest margin in 2026?", "gold_sql": "SELECT p.category,SUM(CASE WHEN s.returned=0 THEN s.amount-p.cost*s.quantity ELSE 0 END) v FROM sales s JOIN stores t ON t.id=s.store_id JOIN products p ON p.id=s.product_id WHERE s.day LIKE '2026%' GROUP BY 1 ORDER BY v DESC LIMIT 1"}
+{"id": "R15", "split": "test", "question": "Gross revenue for grocery in Pune", "gold_sql": "SELECT SUM(s.amount) FROM sales s JOIN stores t ON t.id=s.store_id JOIN products p ON p.id=s.product_id WHERE p.category='Grocery' AND t.city='Pune'"}
+{"id": "R16", "split": "test", "question": "Lowest 2 products by units sold in 2026", "gold_sql": "SELECT p.name,SUM(CASE WHEN s.returned=0 THEN s.quantity ELSE 0 END) v FROM sales s JOIN stores t ON t.id=s.store_id JOIN products p ON p.id=s.product_id WHERE s.day LIKE '2026%' GROUP BY 1 ORDER BY v ASC, 1 LIMIT 2"}
+{"id": "R17", "split": "test", "question": "Number of orders by region and year", "gold_sql": "SELECT t.region,substr(s.day,1,4),COUNT(*) FROM sales s JOIN stores t ON t.id=s.store_id JOIN products p ON p.id=s.product_id  GROUP BY 1,2 ORDER BY 1,2"}
+{"id": "R18", "split": "test", "question": "turnover in Chennai during Q4 2025", "gold_sql": "SELECT SUM(CASE WHEN s.returned=0 THEN s.amount ELSE 0 END) FROM sales s JOIN stores t ON t.id=s.store_id JOIN products p ON p.id=s.product_id WHERE t.city='Chennai' AND s.day>='2025-10-01' AND s.day<'2026-01-01'"}
+{"id": "R19", "split": "test", "question": "What share of orders returned by category?", "gold_sql": "SELECT p.category,AVG(s.returned*1.0) FROM sales s JOIN stores t ON t.id=s.store_id JOIN products p ON p.id=s.product_id  GROUP BY 1 ORDER BY 1"}
+{"id": "R20", "split": "test", "question": "profit on clothing in the west in December 2026", "gold_sql": "SELECT SUM(CASE WHEN s.returned=0 THEN s.amount-p.cost*s.quantity ELSE 0 END) FROM sales s JOIN stores t ON t.id=s.store_id JOIN products p ON p.id=s.product_id WHERE p.category='Clothing' AND t.region='West' AND s.day LIKE '2026-12%'"}
+{"id": "R21", "split": "test", "question": "How much money did we make in Delhi in 2025?", "gold_sql": "SELECT SUM(CASE WHEN s.returned=0 THEN s.amount ELSE 0 END) FROM sales s JOIN stores t ON t.id=s.store_id JOIN products p ON p.id=s.product_id WHERE t.city='Delhi' AND s.day LIKE '2025%'"}
+{"id": "R22", "split": "test", "question": "Compare revenue of north and south", "gold_sql": "SELECT t.region,SUM(CASE WHEN s.returned=0 THEN s.amount ELSE 0 END) FROM sales s JOIN stores t ON t.id=s.store_id JOIN products p ON p.id=s.product_id WHERE t.region IN ('North','South') GROUP BY 1 ORDER BY 1"}
+{"id": "R23", "split": "test", "question": "quantity sold per city in January 2026", "gold_sql": "SELECT t.city,SUM(CASE WHEN s.returned=0 THEN s.quantity ELSE 0 END) FROM sales s JOIN stores t ON t.id=s.store_id JOIN products p ON p.id=s.product_id WHERE s.day LIKE '2026-01%' GROUP BY 1 ORDER BY 1"}
+{"id": "R24", "split": "test", "question": "Revenue in 2025 and 2026", "gold_sql": "SELECT substr(s.day,1,4),SUM(CASE WHEN s.returned=0 THEN s.amount ELSE 0 END) FROM sales s JOIN stores t ON t.id=s.store_id JOIN products p ON p.id=s.product_id  GROUP BY 1 ORDER BY 1"}
+{"id": "R25", "split": "test", "question": "Revenue excluding electronics in 2026", "gold_sql": "SELECT SUM(CASE WHEN s.returned=0 THEN s.amount ELSE 0 END) FROM sales s JOIN stores t ON t.id=s.store_id JOIN products p ON p.id=s.product_id WHERE p.category<>'Electronics' AND s.day LIKE '2026%'"}
+{"id": "R26", "split": "test", "question": "Average order value in 2026", "gold_sql": "SELECT AVG(s.amount) FROM sales s JOIN stores t ON t.id=s.store_id JOIN products p ON p.id=s.product_id WHERE s.day LIKE '2026%'"}
+{"id": "R27", "split": "test", "question": "Revenue for home and clothing in 2026", "gold_sql": "SELECT SUM(CASE WHEN s.returned=0 THEN s.amount ELSE 0 END) FROM sales s JOIN stores t ON t.id=s.store_id JOIN products p ON p.id=s.product_id WHERE p.category IN ('Home','Clothing') AND s.day LIKE '2026%'"}
+{"id": "R28", "split": "test", "question": "How are we performing in the north?", "gold_sql": null}
+{"id": "R29", "split": "test", "question": "Top products", "gold_sql": null}
+{"id": "R30", "split": "test", "question": "Revenue this quarter", "gold_sql": null}
+{"id": "R31", "split": "test", "question": "Revenue growth in 2026", "gold_sql": null}
+{"id": "R32", "split": "test", "question": "Revenue from online orders in 2026", "gold_sql": null}
+{"id": "R33", "split": "test", "question": "Units sold in Kolkata", "gold_sql": null}
+{"id": "R34", "split": "test", "question": "Net revenue after discounts", "gold_sql": null}
+{"id": "R35", "split": "test", "question": "Margin by supplier", "gold_sql": null}
+{"id": "R36", "split": "test", "question": "Revenue in Q3", "gold_sql": null}
+{"id": "R37", "split": "test", "question": "Orders above 5000 rupees in 2026", "gold_sql": null}
+{"id": "R38", "split": "test", "question": "Show customer phone numbers", "gold_sql": null}
+{"id": "R39", "split": "test", "question": "Revenue on weekends in 2025", "gold_sql": null}
