@@ -10,7 +10,7 @@ from hypothesis import strategies as st
 
 from retail_copilot.api import create_app
 from retail_copilot.copilot import answer
-from retail_copilot.database import REGIONS, QueryTimeout, create, run
+from retail_copilot.database import REGIONS, QueryError, QueryTimeout, create, run
 from retail_copilot.evaluate import evaluate, same, wilson
 from retail_copilot.guard import Blocked, check_sql
 from retail_copilot.llm import ChatClient
@@ -96,7 +96,7 @@ def test_row_limit_is_added_and_large_limits_are_cut():
 
 
 def test_runner_is_read_only_and_time_limited(db):
-    with pytest.raises(sqlite3.OperationalError, match="readonly"):
+    with pytest.raises(QueryError, match="could not be completed"):
         run(db, "DELETE FROM sales")
     with pytest.raises(QueryTimeout):
         run(db, "SELECT COUNT(*) FROM sales a, sales b, sales c, sales d", seconds=0.1)
@@ -197,3 +197,53 @@ def test_api():
         ).status_code
         == 403
     )
+
+
+@pytest.mark.parametrize(
+    ("question", "reply"),
+    [
+        ("Revenue in Delhi and south", "Do you mean Delhi or all of South?"),
+        ("Revenue in the north and Mumbai", "Do you mean Mumbai or all of North?"),
+        ("Revenue in 2030", "The data covers"),
+        ("Revenue in 2024", "The data covers"),
+        ("Top 0 cities by revenue", "between 1 and 100"),
+        ("Top 99999999999999999999 cities by revenue", "between 1 and 100"),
+        ("Top cities by revenue", "How many"),
+        ("Which cities had the highest revenue in 2026", "How many"),
+        ("Revenue in 2026\x00", "Can you rephrase"),
+        ("????", "Which measure"),
+    ],
+)
+def test_odd_questions_get_a_question_back_and_never_an_empty_number(db, question, reply):
+    out = answer(db, question)
+    assert out.status == "question" and reply in out.text
+
+
+def test_a_city_outside_the_permitted_regions_is_named_as_such(db):
+    out = answer(db, "Revenue in Mumbai", ["North"])
+    assert out.status == "question" and "access to: Mumbai" in out.text
+
+
+@pytest.mark.parametrize(
+    "sql",
+    ["SELECT COUNT(*) FROM sales a, sales b, sales c",
+     "SELECT abs(-9223372036854775808) FROM sales"],
+)  # fmt: skip
+def test_queries_that_fail_while_running_are_not_server_errors(sql):
+    client = TestClient(create_app(), raise_server_exceptions=False)
+    assert client.post("/sql", json={"sql": sql}, headers={"X-Regions": "North"}).status_code == 422
+
+
+@settings(max_examples=300, deadline=None)
+@given(
+    st.lists(
+        st.sampled_from(
+            "revenue units orders margin top lowest 0 3 500 2024 2026 q2 march may north south delhi "
+            "mumbai home city cities month by in and not electronics ? sales return rate".split()
+        ),
+        max_size=9,
+    )
+)
+def test_any_mix_of_known_words_is_answered_or_asked_back(db, parts):
+    out = answer(db, " ".join(parts))
+    assert out.status == "question" or all(r[-1] is not None for r in out.rows)

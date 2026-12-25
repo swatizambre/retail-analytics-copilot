@@ -22,7 +22,7 @@ from pydantic import BaseModel, Field, ValidationError
 
 from .database import CATEGORIES, REGIONS
 from .llm import ChatClient, ModelError
-from .planner import DIM_WORDS, FILLER, METRIC_WORDS, MONTHS, Ask
+from .planner import DIM_WORDS, FILLER, METRIC_WORDS, MONTHS, PLURAL, Ask
 from .semantic import METRICS, Plan
 
 # A plan has no field for these, so an answer to a question with one of them would be wrong.
@@ -115,6 +115,8 @@ def check_shape(question: str, text: list[str], p: Plan) -> None:
     counts = {int(w) for w in text if w.isdigit() and not re.fullmatch(r"20\d\d", w)}
     ranked = bool(set(text) & (LOW | HIGH))
     if ranked != bool(p.top) or (p.top or 1) not in (counts or {1}):
+        raise Ask("How many results do you want?")
+    if ranked and not counts and re.search(PLURAL, lower):
         raise Ask("How many results do you want?")
     if ranked and p.lowest_first != bool(set(text) & LOW):
         raise Ask("Do you want the highest or the lowest?")

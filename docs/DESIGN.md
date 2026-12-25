@@ -22,6 +22,8 @@ The guard works on the parsed syntax tree, with lists of what is allowed. Anythi
 
 **Check a model's plan, never repair it.** A repair would hide the mistake. Code finds dates, places, categories, counts, splits and measures in the question by itself, and any disagreement becomes a question to the user. Words such as "excluding" or "growth" stop the plan at once, because it has no way to express them.
 
+**An empty result is a silent error too.** "Delhi and south" became "in Delhi and in the south", which matches nothing, and the empty total looked like an answer. Plans that contradict themselves or fall outside the data are now questions.
+
 **Limit of the corruption test.** The correct plans come from the rule-based planner, and the checks share its vocabulary. The test therefore covers familiar wording. Only a live model on real questions can show how the checks handle the rest.
 
 **A demo without a server.** The page loads Python in the browser and runs the same package that the tests cover. Nothing has to be hosted, paid for or kept secret.

@@ -19,6 +19,18 @@ Test split: 27 questions, scored by comparing query results with hand-written SQ
 - **What it cost:** three more needless questions, such as asking what "compare" means.
 - **SQL guard:** all 26 hand-written attack queries are blocked.
 
+### Odd and hostile input
+
+| Input | Reply |
+| --- | --- |
+| "Revenue in Delhi and south" | Asks which one is meant. It used to show an empty result |
+| "Revenue in 2030" | Says which dates the data covers |
+| "Top cities by revenue" | Asks how many |
+| A city the user may not see | Says that access is missing |
+| A query that is too slow or overflows | A clear error instead of a server failure |
+
+300 random mixes of known words are tested on every run. Each one is answered with a real number or asked back.
+
 ### Can a language model be trusted to plan?
 
 A model may write the plan, but it must quote the words behind each part, and code checks the plan against the question. To test the checks, correct plans were corrupted on purpose. The simulated model also lied by claiming it had used every word.

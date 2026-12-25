@@ -9,7 +9,7 @@ from fastapi import FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
 
 from .copilot import Reply, answer
-from .database import REGIONS, create, run
+from .database import REGIONS, QueryError, create, run
 from .guard import Blocked, check_sql
 from .tracing import setup
 
@@ -44,6 +44,9 @@ def create_app() -> FastAPI:
             safe = check_sql(body.sql, scope(x_regions))
         except Blocked as e:
             raise HTTPException(400, str(e)) from e
-        return {"sql": safe, "rows": run(path, safe)}
+        try:
+            return {"sql": safe, "rows": run(path, safe)}
+        except QueryError as e:
+            raise HTTPException(422, str(e)) from e
 
     return app

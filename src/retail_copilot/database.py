@@ -51,7 +51,11 @@ def create(path: Path, rows: int = 6000, seed: int = 1) -> None:
     db.close()
 
 
-class QueryTimeout(RuntimeError):
+class QueryError(RuntimeError):
+    """The query failed while it ran, for example because a number was too large."""
+
+
+class QueryTimeout(QueryError):
     pass
 
 
@@ -62,9 +66,9 @@ def run(path: Path, sql: str, params: tuple = (), seconds: float = 2.0) -> list[
     db.set_progress_handler(lambda: int(time.monotonic() > deadline), 5000)
     try:
         return db.execute(sql, params).fetchall()
-    except sqlite3.OperationalError as e:
+    except sqlite3.Error as e:
         if "interrupted" in str(e):
             raise QueryTimeout("query took too long") from e
-        raise
+        raise QueryError("the query could not be completed") from e
     finally:
         db.close()

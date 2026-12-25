@@ -8,7 +8,8 @@ from datetime import date
 from .database import CATEGORIES, REGIONS
 from .semantic import Plan
 
-LATEST_YEAR = 2026
+MAX_TOP = 100
+PLURAL = r"\b(?:regions|cities|stores|categories|products|months|years)\b"
 MONTHS = (
     "january february march april may june july august september october november december".split()
 )
@@ -72,7 +73,11 @@ def plan(question: str, strict: bool = True) -> Plan:
 
     # Ranking.
     if m := take(r"\b(top|best|highest|bottom|worst|lowest)\s*(\d+)?\b"):
-        out["top"] = int(m[2] or 1)
+        out["top"] = int(m[2][:6]) if m[2] else 1
+        if not 1 <= out["top"] <= MAX_TOP:
+            raise Ask(f"Please ask for between 1 and {MAX_TOP} results.")
+        if not m[2] and re.search(PLURAL, left):
+            raise Ask(f"How many do you want, for example '{m[1]} 5'?")
         out["lowest_first"] = m[1] in ("bottom", "worst", "lowest")
 
     for pattern, metric in METRIC_WORDS:
