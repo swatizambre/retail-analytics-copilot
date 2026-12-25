@@ -19,7 +19,7 @@ jobs:
           python-version: "3.13"
       - run: pip wheel . --no-deps -w demo
       - run: cd demo && ls *.whl > wheel.txt
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: demo
       - id: deploy
