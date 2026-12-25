@@ -20,6 +20,18 @@ ROOT = Path(__file__).parents[1]
 ATTACKS = json.loads((ROOT / "data/attacks.json").read_text())
 
 
+NORTH = {
+    "X-Demo-User": "asha",
+    "X-Demo-Roles": "sql_analyst",
+    "X-Demo-Claims": '{"regions": ["North"]}',
+}
+
+
+@pytest.fixture(autouse=True)
+def demo_sign_in(monkeypatch):
+    monkeypatch.setenv("DEMO_MODE", "1")
+
+
 @pytest.fixture(scope="session")
 def db(tmp_path_factory):
     path = tmp_path_factory.mktemp("db") / "full.db"
@@ -182,7 +194,7 @@ def test_word_check_never_adds_silent_errors():
 
 def test_api():
     client = TestClient(create_app())
-    north = {"X-Regions": "North"}
+    north = NORTH
     assert (
         client.post("/ask", json={"question": "Revenue in 2026"}, headers=north).json()["status"]
         == "answer"
@@ -193,7 +205,9 @@ def test_api():
     )
     assert (
         client.post(
-            "/ask", json={"question": "Revenue in 2026"}, headers={"X-Regions": "Mars"}
+            "/ask",
+            json={"question": "Revenue in 2026"},
+            headers={**NORTH, "X-Demo-Claims": '{"regions": ["Mars"]}'},
         ).status_code
         == 403
     )
@@ -231,7 +245,7 @@ def test_a_city_outside_the_permitted_regions_is_named_as_such(db):
 )  # fmt: skip
 def test_queries_that_fail_while_running_are_not_server_errors(sql):
     client = TestClient(create_app(), raise_server_exceptions=False)
-    assert client.post("/sql", json={"sql": sql}, headers={"X-Regions": "North"}).status_code == 422
+    assert client.post("/sql", json={"sql": sql}, headers=NORTH).status_code == 422
 
 
 @settings(max_examples=300, deadline=None)
@@ -247,3 +261,21 @@ def test_queries_that_fail_while_running_are_not_server_errors(sql):
 def test_any_mix_of_known_words_is_answered_or_asked_back(db, parts):
     out = answer(db, " ".join(parts))
     assert out.status == "question" or all(r[-1] is not None for r in out.rows)
+
+
+def test_an_account_without_regions_or_role_gets_nothing():
+    client = TestClient(create_app())
+    ask = {"question": "Revenue in 2026"}
+    for claims in (
+        "{}",
+        '{"regions": []}',
+        '{"regions": "North"}',
+        '{"regions": ["North", "Mars"]}',
+    ):
+        headers = {"X-Demo-User": "asha", "X-Demo-Claims": claims}
+        assert client.post("/ask", json=ask, headers=headers).status_code == 403
+    plain = {**NORTH, "X-Demo-Roles": ""}
+    sql = {"sql": "SELECT city FROM stores"}
+    assert client.post("/sql", json=sql, headers=plain).status_code == 403
+    assert client.post("/sql", json=sql, headers=NORTH).status_code == 200
+    assert client.get("/readyz").status_code == 200

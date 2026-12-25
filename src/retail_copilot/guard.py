@@ -77,9 +77,10 @@ def check_sql(sql: str, allowed_regions: list[str] | None = None) -> str:
     if allowed_regions is not None:
         # Replace each table with a filtered copy, so no join or OR can reach other regions.
         inside = ",".join("'" + r.replace("'", "''") + "'" for r in allowed_regions) or "NULL"
+        # `inside` holds only region names from the signed token, with quotes escaped.
         filters = {
-            "stores": f"SELECT * FROM stores WHERE region IN ({inside})",
-            "sales": f"SELECT * FROM sales WHERE store_id IN (SELECT id FROM stores WHERE region IN ({inside}))",
+            "stores": f"SELECT * FROM stores WHERE region IN ({inside})",  # nosec B608
+            "sales": f"SELECT * FROM sales WHERE store_id IN (SELECT id FROM stores WHERE region IN ({inside}))",  # nosec B608
         }
         for table in list(tree.find_all(exp.Table)):
             if table.name.lower() in filters:

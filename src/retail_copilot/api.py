@@ -1,16 +1,22 @@
-"""Demo API. Replace the region header with real sign-in before any real use."""
+"""The API. A signed token says who is asking and which regions they may see.
+
+Claims: `regions` (a list) limits every answer. The role `sql_analyst` may send SQL.
+RETAIL_DB is the path of a SQLite file with the tables in database.py. Without it, demo data is used.
+"""
 
 from __future__ import annotations
 
+import os
 import tempfile
 from pathlib import Path
 
-from fastapi import FastAPI, Header, HTTPException
+from fastapi import Depends, FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
 from .copilot import Reply, answer
 from .database import REGIONS, QueryError, create, run
 from .guard import Blocked, check_sql
+from .service import Auth, Caller, protect
 from .tracing import setup
 
 
@@ -24,24 +30,34 @@ class Sql(BaseModel):
 
 def create_app() -> FastAPI:
     setup()
-    path = Path(tempfile.mkdtemp()) / "retail.db"
-    create(path)
+    user = Depends(Auth())
+    if configured := os.environ.get("RETAIL_DB"):
+        path = Path(configured)
+    else:
+        path = Path(tempfile.mkdtemp()) / "retail.db"
+        create(path)
     app = FastAPI(title="Retail analytics copilot")
 
-    def scope(header: str) -> list[str]:
-        regions = [r.strip() for r in header.split(",")]
-        if not set(regions) <= set(REGIONS):
-            raise HTTPException(403, "unknown region")
+    def scope(caller: Caller) -> list[str]:
+        regions = caller.claims.get("regions")
+        # No claim means no access. "All regions" must be granted by name.
+        if (
+            not isinstance(regions, list)
+            or not regions
+            or any(r not in list(REGIONS) for r in regions)
+        ):
+            raise HTTPException(403, "your account has no valid regions")
         return regions
 
     @app.post("/ask")
-    def ask(body: Question, x_regions: str = Header()) -> Reply:
-        return answer(path, body.question, scope(x_regions))
+    def ask(body: Question, caller: Caller = user) -> Reply:
+        return answer(path, body.question, scope(caller))
 
     @app.post("/sql")
-    def sql(body: Sql, x_regions: str = Header()) -> dict:
+    def sql(body: Sql, caller: Caller = user) -> dict:
+        caller.need("sql_analyst")
         try:
-            safe = check_sql(body.sql, scope(x_regions))
+            safe = check_sql(body.sql, scope(caller))
         except Blocked as e:
             raise HTTPException(400, str(e)) from e
         try:
@@ -49,4 +65,10 @@ def create_app() -> FastAPI:
         except QueryError as e:
             raise HTTPException(422, str(e)) from e
 
+    protect(
+        app,
+        ready=lambda: run(path, "SELECT 1 FROM sales LIMIT 1"),
+        max_body=20_000,
+        max_in_flight=32,
+    )
     return app

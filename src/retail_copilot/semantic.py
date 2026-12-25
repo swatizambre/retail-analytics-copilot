@@ -73,9 +73,10 @@ def compile_plan(plan: Plan, allowed_regions: list[str] | None) -> tuple[str, tu
         where.append("s.day < ?")
         params.append(str(plan.end))
     dims = [DIMENSIONS[d] for d in plan.by]
+    # Only fixed text from this file is joined here. Every value is a bound parameter.
     sql = (
         f"SELECT {', '.join([*dims, METRICS[plan.metric][0] + ' AS value'])} FROM sales s "
-        "JOIN stores t ON t.id=s.store_id JOIN products p ON p.id=s.product_id"
+        "JOIN stores t ON t.id=s.store_id JOIN products p ON p.id=s.product_id"  # nosec B608
     )
     if where:
         sql += " WHERE " + " AND ".join(where)

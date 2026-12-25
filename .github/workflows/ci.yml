@@ -22,3 +22,31 @@ jobs:
       - run: pytest -q
       - name: Evaluation gate
         run: retail-copilot gate
+
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pip-audit bandit
+      - name: Known weaknesses in the locked dependencies
+        run: pip-audit --require-hashes --disable-pip -r requirements.lock
+      - name: Risky patterns in the code
+        run: bandit -q -r src -ll
+
+  container:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t service .
+      - name: Start it the way production does, with a read-only disk and no privileges
+        run: |
+          docker run -d --name service -p 8000:8000 --read-only --tmpfs /tmp --cap-drop ALL \
+            --security-opt no-new-privileges -e 'DEMO_MODE=1' service
+          for i in $(seq 60); do curl -sf localhost:8000/readyz && break; sleep 2; done
+          curl -sf localhost:8000/readyz || (docker logs service; exit 1)
+      - name: It must refuse to start without sign-in settings
+        run: |
+          if timeout 60 docker run --rm service; then exit 1; fi

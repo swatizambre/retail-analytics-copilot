@@ -59,6 +59,15 @@ flowchart LR
 - **Access rules are added after planning**, so no wording can remove them.
 - **Tracing:** OpenTelemetry spans for each step, sent wherever `OTEL_EXPORTER_OTLP_ENDPOINT` points. They hold the metric and row count, never the question.
 
+## Built for production review
+
+- **Signed login:** tokens from any OpenID Connect service, with roles. The service refuses to start without it.
+- **Overload and size limits**, health checks, and logs that never contain personal data.
+- **Supply chain:** dependencies locked with hashes and scanned on every change. The container runs without privileges on a read-only disk.
+- **No region in the token means no access**, not full access.
+
+[docs/OPERATIONS.md](docs/OPERATIONS.md) lists settings, measured capacity, common failures, and what a company must still do before real use.
+
 ## Run it
 
 ```bash
@@ -66,7 +75,7 @@ python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\act
 pip install -e ".[dev]"
 retail-copilot ask "Top 3 cities by revenue in 2026"
 retail-copilot eval
-uvicorn retail_copilot.api:create_app --factory
+DEMO_MODE=1 uvicorn retail_copilot.api:create_app --factory
 pytest -q
 ```
 
