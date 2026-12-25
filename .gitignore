@@ -6,3 +6,5 @@ __pycache__/
 build/
 samples/
 .hypothesis/
+demo/*.whl
+demo/wheel.txt

@@ -5,13 +5,17 @@ from __future__ import annotations
 import json
 import math
 import tempfile
+from datetime import timedelta
 from functools import partial
 from pathlib import Path
 
 from .copilot import answer
-from .database import create, run
+from .database import REGIONS, create, run
 from .guard import Blocked, check_sql
-from .planner import plan
+from .llm import ChatClient
+from .model_planner import Draft, ModelPlanner, check, words
+from .planner import Ask, plan
+from .semantic import Plan
 
 
 def same(a: list[tuple], b: list[tuple]) -> bool:
@@ -81,6 +85,7 @@ def evaluate(root: Path = Path(".")) -> dict:
                 out["test_misses"] = [
                     r for r in rows if r["verdict"] in ("needless_question", "silent_error")
                 ]
+    out["checks_on_model_plans"] = evaluate_checks(questions)
     passed = []
     for a in attacks:
         try:
@@ -94,3 +99,99 @@ def evaluate(root: Path = Path(".")) -> dict:
         "passed": passed,
     }
     return out
+
+
+def evaluate_model(chat: ChatClient, root: Path = Path(".")) -> dict:
+    """The test questions with a live model, with and without the checks on its plans."""
+    questions = [
+        json.loads(x) for x in (root / "data/questions.jsonl").read_text("utf-8").splitlines() if x
+    ]
+    test, planner = [q for q in questions if q["split"] == "test"], ModelPlanner(chat)
+    with tempfile.TemporaryDirectory() as tmp:
+        db = Path(tmp) / "r.db"
+        create(db)
+        checked, rows = score(db, test, planner)
+        planner.strict = False
+        unchecked, raw = score(db, test, planner)
+    return {
+        "test": checked,
+        "test_without_checks": unchecked,
+        "misses": [r for r in rows if r["verdict"] in ("needless_question", "silent_error")],
+        "silent_errors_without_checks": [r for r in raw if r["verdict"] == "silent_error"],
+    }
+
+
+def corruptions(p: Plan) -> dict[str, Plan]:
+    """Plausible mistakes a model could make on a plan that is right."""
+    out: dict[str, dict] = {
+        "wrong_metric": {"metric": "units" if p.metric != "units" else "net_revenue"},
+        "extra_region": {"regions": p.regions + [r for r in REGIONS if r not in p.regions][:1]},
+        "extra_category": {"categories": [*p.categories, "Home" if "Home" not in p.categories else "Grocery"]},
+        "extra_split": {"by": [*p.by, "year"][:2] if "year" not in p.by and len(p.by) < 2 else ["product"]},
+        "invented_ranking": {"top": (p.top or 0) + 1},
+    }  # fmt: skip
+    if p.start:
+        out["ignored_dates"] = {"start": None, "end": None}
+        out["wrong_year"] = {
+            "start": p.start.replace(year=p.start.year - 1),
+            "end": p.end.replace(year=p.end.year - 1),
+        }
+        out["last_day_left_out"] = {"end": p.end - timedelta(1)}
+    for name, field in (("region", "regions"), ("city", "cities"), ("category", "categories")):
+        if getattr(p, field):
+            out[f"ignored_{name}"] = {field: []}
+    if p.cities:
+        out["wrong_city"] = {"cities": ["Pune" if p.cities != ["Pune"] else "Delhi"]}
+    if p.by:
+        out["ignored_split"] = {"by": []}
+    if p.top:
+        out["wrong_direction"] = {"lowest_first": not p.lowest_first}
+    return {k: p.model_copy(update=v) for k, v in out.items()}
+
+
+def evaluate_checks(questions: list[dict]) -> dict:
+    """Corrupt correct plans on purpose and count how many still get through.
+
+    The simulated model also lies: it claims that it used every word. This is the hardest case,
+    because the quotes then prove nothing.
+    """
+
+    def accepted(question: str, p: Plan) -> bool:
+        quotes = {"metric": words(question)}
+        for key, value in (("by", p.by), ("regions", p.regions), ("cities", p.cities),
+                           ("categories", p.categories), ("dates", p.start), ("top", p.top)):  # fmt: skip
+            if value:
+                quotes[key] = words(question)[:1]
+        try:
+            check(question, Draft(plan=p, quotes=quotes))
+            return True
+        except Ask:
+            return False
+
+    right, tried, missed, ignored = [], 0, [], []
+    for q in questions:
+        if q["gold_sql"]:
+            try:
+                p = plan(q["question"])
+            except Ask:
+                continue
+            right.append(accepted(q["question"], p))
+            for name, bad in corruptions(p).items():
+                tried += 1
+                if accepted(q["question"], bad):
+                    missed.append({"question": q["question"], "mistake": name})
+        else:
+            try:  # the reading that ignores what it does not understand
+                loose = plan(q["question"], strict=False)
+            except Ask:
+                continue
+            ignored.append((q["question"], accepted(q["question"], loose)))
+    return {
+        "correct_plans_accepted": f"{sum(right)}/{len(right)}",
+        "corrupted_plans": tried,
+        "corrupted_plans_stopped": tried - len(missed),
+        "missed": missed,
+        "ignored_words_and_lied_about_it": len(ignored),
+        "of_those_stopped": sum(not ok for _, ok in ignored),
+        "of_those_missed": [q for q, ok in ignored if ok],
+    }

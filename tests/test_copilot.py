@@ -9,10 +9,12 @@ from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
 from retail_copilot.api import create_app
-from retail_copilot.copilot import ModelPlanner, answer
+from retail_copilot.copilot import answer
 from retail_copilot.database import REGIONS, QueryTimeout, create, run
 from retail_copilot.evaluate import evaluate, same, wilson
 from retail_copilot.guard import Blocked, check_sql
+from retail_copilot.llm import ChatClient
+from retail_copilot.model_planner import ModelPlanner
 
 ROOT = Path(__file__).parents[1]
 ATTACKS = json.loads((ROOT / "data/attacks.json").read_text())
@@ -127,14 +129,43 @@ def test_region_access(db):
 def planner(content):
     reply = {"choices": [{"message": {"content": content}}]}
     client = httpx.Client(transport=httpx.MockTransport(lambda _: httpx.Response(200, json=reply)))
-    return ModelPlanner("http://model.test/v1", "demo", client)
+    return ModelPlanner(ChatClient("http://model.test/v1", "demo", client))
+
+
+def draft(quotes, **fields):
+    return json.dumps({"plan": {"metric": "net_revenue", **fields}, "quotes": quotes})
 
 
 def test_model_plans_are_validated_and_still_filtered(db):
-    ok = answer(db, "x", ["North"], planner('{"metric": "net_revenue", "by": ["region"]}'))
+    good = draft({"metric": ["revenue"], "by": ["region"]}, by=["region"])
+    ok = answer(db, "Revenue by region", ["North"], planner(good))
     assert [r[0] for r in ok.rows] == ["North"]
-    for bad in ('{"metric": "DROP TABLE sales"}', "SELECT 1", '{"ask": "Which year?"}'):
-        assert answer(db, "x", None, planner(bad)).status == "question"
+    for bad in (
+        '{"plan": {"metric": "DROP TABLE sales"}}',
+        "SELECT 1",
+        '{"ask": "Which year?"}',
+        draft({"metric": ["revenue"]}),  # the split was ignored
+        draft({"metric": ["turnover"], "by": ["region"]}, by=["region"]),  # an invented quote
+    ):
+        assert answer(db, "Revenue by region", None, planner(bad)).status == "question"
+
+
+@pytest.mark.parametrize(
+    "question",
+    ["Revenue excluding electronics in 2026", "Revenue in January and March 2026",
+     "Revenue in Q1 and Q2 2026", "Revenue growth in 2026"],
+)  # fmt: skip
+def test_questions_a_plan_cannot_express_are_never_answered(db, question):
+    quotes = {"metric": question.split(), "dates": ["2026"], "categories": ["electronics"]}
+    dates = {"start": "2026-01-01", "end": "2026-04-01"}
+    reply = answer(db, question, None, planner(draft(quotes, categories=["Electronics"], **dates)))
+    assert reply.status == "question"
+
+
+def test_corrupted_plans_are_stopped():
+    r = evaluate(ROOT)["checks_on_model_plans"]
+    assert r["corrupted_plans"] > 100
+    assert r["corrupted_plans_stopped"] == r["corrupted_plans"], r["missed"]
 
 
 def test_scoring_helpers():

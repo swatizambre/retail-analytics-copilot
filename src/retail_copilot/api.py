@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 from .copilot import Reply, answer
 from .database import REGIONS, create, run
 from .guard import Blocked, check_sql
+from .tracing import setup
 
 
 class Question(BaseModel):
@@ -22,6 +23,7 @@ class Sql(BaseModel):
 
 
 def create_app() -> FastAPI:
+    setup()
     path = Path(tempfile.mkdtemp()) / "retail.db"
     create(path)
     app = FastAPI(title="Retail analytics copilot")

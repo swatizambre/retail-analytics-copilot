@@ -1,14 +1,15 @@
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
-import httpx
-from pydantic import BaseModel, ValidationError
+from opentelemetry import trace
+from pydantic import BaseModel
 
 from .database import run
 from .planner import Ask, plan
 from .semantic import METRICS, Plan, compile_plan
+
+tracer = trace.get_tracer("retail_copilot")
 
 
 class Reply(BaseModel):
@@ -17,40 +18,6 @@ class Reply(BaseModel):
     rows: list[tuple] = []
     plan: Plan | None = None
     sql: str | None = None
-
-
-class ModelPlanner:
-    """Optional reader for wording the rules miss. It returns a plan, never SQL."""
-
-    def __init__(self, base_url: str, model: str, client: httpx.Client | None = None) -> None:
-        self.url, self.model = base_url.rstrip("/") + "/chat/completions", model
-        self.client = client or httpx.Client(timeout=30)
-
-    def __call__(self, question: str) -> Plan:
-        system = (
-            'Return only JSON matching this schema, or {"ask": "..."} if the question has more '
-            f"than one reasonable meaning: {json.dumps(Plan.model_json_schema())}"
-        )
-        r = self.client.post(
-            self.url,
-            json={
-                "model": self.model,
-                "temperature": 0,
-                "messages": [
-                    {"role": "system", "content": system},
-                    {"role": "user", "content": question},
-                ],
-            },
-        )
-        r.raise_for_status()
-        text = r.json()["choices"][0]["message"]["content"]
-        try:
-            data = json.loads(text)
-            if isinstance(data, dict) and "ask" in data:
-                raise Ask(str(data["ask"]))
-            return Plan.model_validate(data)
-        except (json.JSONDecodeError, ValidationError) as e:
-            raise Ask("I couldn't turn that into a safe query. Can you rephrase?") from e
 
 
 def describe(p: Plan) -> str:
@@ -68,6 +35,16 @@ def describe(p: Plan) -> str:
 
 
 def answer(db: Path, question: str, regions: list[str] | None = None, planner=plan) -> Reply:
+    with tracer.start_as_current_span("copilot.answer") as span:  # never holds the question
+        reply = _answer(db, question, regions, planner)
+        span.set_attribute("copilot.status", reply.status)
+        if reply.plan:
+            span.set_attribute("copilot.metric", reply.plan.metric)
+            span.set_attribute("copilot.rows", len(reply.rows))
+        return reply
+
+
+def _answer(db: Path, question: str, regions: list[str] | None, planner) -> Reply:
     try:
         p = planner(question)
     except Ask as e:

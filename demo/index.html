@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Retail analytics copilot: live demo</title>
+<meta name="description" content="Ask a question about retail sales. If any word isn't understood, it asks instead of guessing.">
+<style>
+:root { --bg:#fbfaf7; --panel:#fff; --ink:#1d2321; --soft:#5b6662; --line:#dcdfd9; --act:#0b6b57; --ask:#8a4b00; --askbg:#fff4e2; }
+@media (prefers-color-scheme: dark) { :root { --bg:#151918; --panel:#1d2321; --ink:#eef1ee; --soft:#a7b2ad; --line:#36403c; --act:#6fd3b8; --ask:#ffc27a; --askbg:#33260f; } }
+* { box-sizing:border-box } 
+body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.55 system-ui,sans-serif }
+main { max-width:760px; margin:0 auto; padding:40px 20px 64px }
+h1 { font-size:1.7rem; line-height:1.2; margin:0 0 8px; text-wrap:balance }
+p { margin:0 0 16px } .soft { color:var(--soft) } a { color:var(--act) }
+form { display:flex; gap:8px; margin:24px 0 12px }
+input[type=text] { flex:1; min-width:0; font:inherit; padding:11px 13px; color:inherit; background:var(--panel); border:1px solid var(--line); border-radius:8px }
+button { font:inherit; cursor:pointer; border-radius:8px; border:1px solid var(--line); background:var(--panel); color:inherit; padding:7px 12px }
+form button { background:var(--act); border-color:var(--act); color:var(--bg); font-weight:600; padding:11px 20px }
+button:disabled { opacity:.5; cursor:default }
+:focus-visible { outline:3px solid var(--act); outline-offset:2px }
+.examples { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:20px } .examples button { font-size:.9rem; text-align:left }
+fieldset { border:0; padding:0; margin:0 0 24px; display:flex; flex-wrap:wrap; gap:6px 18px } legend { float:left; margin-right:18px; color:var(--soft) }
+#out { border-top:1px solid var(--line); padding-top:20px; min-height:140px }
+.ask { background:var(--askbg); color:var(--ask); padding:14px 16px; border-radius:8px }
+.scroll { overflow-x:auto } table { border-collapse:collapse; width:100%; margin:4px 0 16px; font-variant-numeric:tabular-nums }
+th,td { text-align:left; padding:8px 12px 8px 0; border-bottom:1px solid var(--line) } td:last-child,th:last-child { text-align:right; padding-right:0 }
+pre { white-space:pre-wrap; overflow-wrap:anywhere; font-size:.85rem; background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:12px }
+</style>
+</head>
+<body>
+<main>
+<h1>Ask about retail sales</h1>
+<p>If it can't explain every word of your question, it asks you instead of giving a confident wrong number. The data is synthetic and covers 2025 and 2026.</p>
+<form id="form"><input id="q" type="text" aria-label="Your question" maxlength="300" value="Top 3 cities by revenue in 2026"><button id="go" disabled>Ask</button></form>
+<div class="examples" id="examples"></div>
+<fieldset id="regions"><legend>This user may see</legend></fieldset>
+<div id="out" aria-live="polite"><p class="soft" id="status">Loading Python in your browser. The first visit can take up to a minute.</p></div>
+<p class="soft">Python, SQLite and the project's own code run on your device. Your questions aren't sent anywhere. <a href="https://github.com/swatizambre/retail-analytics-copilot">Source code by Swati Chaudhari</a></p>
+</main>
+<script src="https://cdn.jsdelivr.net/pyodide/v314.0.8/full/pyodide.js"></script>
+<script>
+const $ = id => document.getElementById(id), out = $("out");
+const EXAMPLES = ["Revenue from online orders in 2026", "Return rate by category in 2025", "Revenue in March", "Gross margin by region in Q2 2026"];
+const add = (parent, tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; parent.append(e); return e; };
+let ask;
+for (const r of ["North", "South", "West"]) {
+  const l = add($("regions"), "label"), c = add(l, "input"); c.type = "checkbox"; c.checked = true; c.value = r; l.append(" " + r);
+  c.onchange = () => ask && show();
+}
+for (const e of EXAMPLES) { const b = add($("examples"), "button", e); b.type = "button"; b.disabled = true; b.onclick = () => { $("q").value = e; show(); }; }
+function show() {
+  const regions = [...document.querySelectorAll("#regions input:checked")].map(c => c.value);
+  const r = JSON.parse(ask($("q").value, JSON.stringify(regions)));
+  out.replaceChildren();
+  if (r.status === "question") { add(out, "p", r.text, "ask"); return; }
+  add(out, "p", r.text + ".");
+  const rate = r.plan.metric === "return_rate", money = /revenue|margin/.test(r.plan.metric);
+  const format = v => v === null ? "no data" : typeof v !== "number" ? v : rate ? (v * 100).toFixed(1) + "%" : (money ? "₹" : "") + v.toLocaleString("en-IN", { maximumFractionDigits: 0 });
+  const table = add(add(out, "div", undefined, "scroll"), "table"), head = add(add(table, "thead"), "tr"), body = add(table, "tbody");
+  for (const h of [...r.plan.by, r.plan.metric.replace("_", " ")]) add(head, "th", h[0].toUpperCase() + h.slice(1));
+  for (const row of r.rows) { const tr = add(body, "tr"); for (const v of row) add(tr, "td", format(v)); }
+  if (!r.rows.length) add(out, "p", "No sales match this question.", "soft");
+  const d = add(out, "details"); add(d, "summary", "SQL that was run"); add(d, "pre", r.sql);
+}
+$("form").onsubmit = e => { e.preventDefault(); if (ask) show(); };
+(async () => {
+  try {
+    const py = await loadPyodide();
+    await py.loadPackage(["micropip", "pydantic"]);
+    const wheel = (await (await fetch("wheel.txt")).text()).trim();
+    py.globals.set("wheel", new URL(wheel, location.href).href);
+    await py.runPythonAsync(`
+import json, micropip
+from pathlib import Path
+await micropip.install("opentelemetry-api")
+await micropip.install(wheel, deps=False)
+from retail_copilot.copilot import answer
+from retail_copilot.database import create
+db = Path("/tmp/retail.db")
+create(db)
+def ask(question, regions):
+    return answer(db, question, json.loads(regions)).model_dump_json()
+`);
+    ask = py.globals.get("ask");
+    document.querySelectorAll("button").forEach(b => b.disabled = false);
+    show();
+  } catch (e) {
+    console.error(e);
+    $("status").textContent = "The demo couldn't load. Check your connection and reload the page, or run it locally with the steps in the README.";
+  }
+})();
+</script>
+</body>
+</html>

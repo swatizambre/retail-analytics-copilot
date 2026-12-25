@@ -20,10 +20,16 @@ The guard works on the parsed syntax tree, with lists of what is allowed. Anythi
 
 **A plan, not SQL.** A model returns a small typed plan that code compiles. The space of possible mistakes is far smaller than with free SQL.
 
+**Check a model's plan, never repair it.** A repair would hide the mistake. Code finds dates, places, categories, counts, splits and measures in the question by itself, and any disagreement becomes a question to the user. Words such as "excluding" or "growth" stop the plan at once, because it has no way to express them.
+
+**Limit of the corruption test.** The correct plans come from the rule-based planner, and the checks share its vocabulary. The test therefore covers familiar wording. Only a live model on real questions can show how the checks handle the rest.
+
+**A demo without a server.** The page loads Python in the browser and runs the same package that the tests cover. Nothing has to be hosted, paid for or kept secret.
+
 **The reading is shown.** Each answer states its metric, dates and filters, so a user can spot a wrong one.
 
 ## What I would change at scale
 
-1. Apply the word check to model-written plans, by asking the model which words support each field.
+1. Close the gap for hidden words, for example by asking a second model which words the plan leaves out.
 2. Move row filters into the database's own row-level security, and keep the guard as a second layer.
 3. Log questions that were sent back. They are the best list of missing metrics.
